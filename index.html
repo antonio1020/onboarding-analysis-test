@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Onboarding Source Analysis</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      padding: 24px;
+      max-width: 900px;
+      margin: auto;
+    }
+
+    h2 {
+      margin-top: 32px;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+    }
+
+    th {
+      background: #f4f4f4;
+    }
+
+    input[type="file"] {
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Onboarding Social Media Analysis</h1>
+
+  <input type="file" accept=".csv" id="fileInput" />
+
+  <div id="results"></div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const resultsDiv = document.getElementById("results");
+
+    fileInput.addEventListener("change", handleFile);
+
+    function handleFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => processCSV(reader.result);
+      reader.readAsText(file);
+    }
+
+    function processCSV(text) {
+      const lines = text.trim().split("\n");
+
+      // Split header row to find the column index
+      const headers = lines[0].split(",");
+      const sourceColumnIndex = headers.findIndex(h =>
+        h.toLowerCase().includes("hear")
+      );
+
+      if (sourceColumnIndex === -1) {
+        resultsDiv.innerHTML = "Could not find source column.";
+        return;
+      }
+
+      const rows = lines.slice(1);
+
+      const individualCounts = {};
+      const combinationCounts = {};
+      let totalUsers = 0;
+
+      rows.forEach(row => {
+        if (!row.trim()) return;
+
+        totalUsers++;
+
+        // Split CSV row safely (basic version)
+        const columns = row.split(",");
+
+        const rawValue = columns[sourceColumnIndex];
+        if (!rawValue) return;
+
+        // Split multiple selections
+        const selections = rawValue
+          .split(";")
+          .map(v => v.trim())
+          .filter(Boolean);
+
+        // Count individual selections
+        selections.forEach(source => {
+          individualCounts[source] = (individualCounts[source] || 0) + 1;
+        });
+
+        // Normalize combination order
+        const key = selections.sort().join(" + ");
+        combinationCounts[key] = (combinationCounts[key] || 0) + 1;
+      });
+
+      renderResults(individualCounts, combinationCounts, totalUsers);
+    }
+
+    function renderResults(individualCounts, combinationCounts, totalUsers) {
+      let html = "";
+
+      html += "<h2>Individual Sources</h2>";
+      html += buildTable(
+        ["Source", "Users", "Percentage"],
+        Object.entries(individualCounts).map(([source, count]) => [
+          source,
+          count,
+          ((count / totalUsers) * 100).toFixed(1) + "%"
+        ])
+      );
+
+      html += "<h2>Most Common Combinations</h2>";
+      html += buildTable(
+        ["Combination", "Users"],
+        Object.entries(combinationCounts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([combo, count]) => [combo, count])
+      );
+
+      resultsDiv.innerHTML = html;
+    }
+
+    function buildTable(headers, rows) {
+      let table = "<table><thead><tr>";
+
+      headers.forEach(h => table += `<th>${h}</th>`);
+      table += "</tr></thead><tbody>";
+
+      rows.forEach(row => {
+        table += "<tr>";
+        row.forEach(cell => table += `<td>${cell}</td>`);
+        table += "</tr>";
+      });
+
+      table += "</tbody></table>";
+      return table;
+    }
+  </script>
+
+</body>
+</html>
